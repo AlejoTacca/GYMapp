@@ -3,8 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f1115">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Rutina">
 <title>Rutina de definición</title>
-<meta name="claude:search" content="App de entrenamiento de gimnasio para una rutina de definición de tres días: pierna, torso y pierna con torso. Guía cada ejercicio con consejos de técnica, prueba de peso, cuenta regresiva por serie, descansos entre series y entre ejercicios, registro de repeticiones y pesos, y progreso por ejercicio y de peso corporal. Estilo oscuro con acento naranja, pensado para usar en el celular.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -159,29 +162,58 @@ const kg = v => (Math.round(Number(v)*10)/10).toString().replace(".",",");
 const fmt = s => { s=Math.max(0,Math.ceil(s)); return Math.floor(s/60)+":"+String(s%60).padStart(2,"0"); };
 const fdate = d => { const [y,m,dd]=String(d).split("-"); return dd+"/"+m; };
 
-async function cloudPut(id, data){ if(!DB||!UID) return; try{ await DB.doc("data/users/"+UID+"/"+id).set(data); }catch(e){} }
-(async()=>{
-  if(!window.claude?.use) return;
+const FB_V="13.5.1", G="https://www.gstatic.com/firebasejs/"+FB_V+"/";
+const firebaseConfig = {
+  apiKey: "AIzaSyA4EGMynG4QdZFxl7AEqq6z-BMemEgPnfM",
+  authDomain: "gymapp-76ef2.firebaseapp.com",
+  projectId: "gymapp-76ef2",
+  storageBucket: "gymapp-76ef2.firebasestorage.app",
+  messagingSenderId: "636375646571",
+  appId: "1:636375646571:web:470d17add7b877cc438c2e"
+};
+let FB=null, USER=null;
+async function cloudPut(id, data){ if(!FB||!UID) return; try{ await FB.setDoc(FB.doc(FB.db,"users",UID,"d",id), data); }catch(e){} }
+async function login(){
+  if(!FB) return;
+  const p=new FB.GoogleAuthProvider();
+  try{ await FB.signInWithPopup(FB.auth,p); }
+  catch(e){ if(/popup/.test(e.code||"")) { try{ await FB.signInWithRedirect(FB.auth,p); }catch(_){} } }
+}
+async function logout(){ try{ FB&&await FB.signOut(FB.auth); }catch(e){} }
+async function loadCloud(){
   try{
-    const [db,user] = await Promise.all([claude.use("db"),claude.use("user")]);
-    if(!db||!user) return;
-    UID = await user.id(); DB = db;
-    const snap = await db.collection("data/users/"+UID).get();
-    const have = new Set(S.sessions.map(s=>s.id));
-    const cloudIds = new Set();
-    for (const d of snap.docs){
-      const v = d.data(); cloudIds.add(d.id);
+    const snap = await FB.getDocs(FB.collection(FB.db,"users",UID,"d"));
+    const have = new Set(S.sessions.map(s=>s.id)), cloudIds = new Set();
+    snap.forEach(d=>{
+      const v=d.data(); cloudIds.add(d.id);
       if (d.id.startsWith("s") && !have.has(d.id)) S.sessions.push({...v, id:d.id});
       if (d.id.startsWith("b") && v.kg) S.bw[v.date] = v.kg;
       if (d.id==="cfg" && v.phase!=null && (!S.phaseAt || (v.at||0) > S.phaseAt)) { S.phase=v.phase; S.phaseSince=v.since; S.phaseAt=v.at||0; }
-    }
+    });
     S.sessions.sort((a,b)=>a.id<b.id?-1:1);
-    if (!snap.metadata?.fromCache){
+    if (!snap.metadata.fromCache){
       for (const s of S.sessions) if(!cloudIds.has(s.id)) cloudPut(s.id,s);
       for (const [d,k] of Object.entries(S.bw)) if(!cloudIds.has("b"+d)) cloudPut("b"+d,{date:d,kg:k});
+      if (S.phaseAt && !cloudIds.has("cfg")) cloudPut("cfg",{phase:S.phase,since:S.phaseSince,at:S.phaseAt});
     }
-    syncMsg = "Guardado en tu cuenta"; persist(); if (view!=="workout") render(); else { const m=document.getElementById("sync"); if(m) m.textContent=syncMsg; }
-  }catch(e){}
+    syncMsg = "Sincronizado"; persist();
+  }catch(e){ syncMsg = "Sin conexión: guardado en este dispositivo"; }
+  if (view!=="workout") render();
+}
+(async()=>{
+  try{
+    const [A,AU,FS] = await Promise.all([import(G+"firebase-app.js"),import(G+"firebase-auth.js"),import(G+"firebase-firestore.js")]);
+    const app=A.initializeApp(firebaseConfig);
+    let db; try{ db=FS.initializeFirestore(app,{localCache:FS.persistentLocalCache()}); }catch(e){ db=FS.getFirestore(app); }
+    FB={...AU,...FS,auth:AU.getAuth(app),db};
+    try{ await AU.getRedirectResult(FB.auth); }catch(e){}
+    AU.onAuthStateChanged(FB.auth,u=>{
+      USER=u; UID=u?u.uid:null;
+      if(u){ syncMsg="Sincronizando…"; loadCloud(); }
+      else { syncMsg="Guardado solo en este dispositivo"; }
+      if (view!=="workout") render();
+    });
+  }catch(e){ syncMsg="Sin conexión: guardado en este dispositivo"; if (view!=="workout") render(); }
 })();
 
 /* ---------- Progresión ---------- */
@@ -246,7 +278,7 @@ const app=document.getElementById("app");
 function render(){
   if(view==="workout"&&W) return renderW();
   const tab=(id,l)=>`<button data-a="tab" data-v="${id}" class="${view===id?"on":""}">${l}</button>`;
-  let h=`<header class="top"><div class="brand">Rutina <span>definición</span></div><span class="small mute" id="sync">${esc(syncMsg)}</span></header>
+  let h=`<header class="top"><div class="brand">Rutina <span>definición</span></div><div style="text-align:right"><div class="small mute" id="sync">${esc(syncMsg)}</div>${FB?(USER?`<button class="ghost" data-a="logout" style="min-height:36px;font-size:13px;padding:0 10px;margin-top:4px">Salir de ${esc((USER.displayName||USER.email||"").split(" ")[0])}</button>`:`<button class="pri" data-a="login" style="min-height:40px;font-size:14px;padding:0 12px;margin-top:4px">Entrar con Google</button>`):""}</div></header>
   <div class="tabs">${tab("home","Entrenar")}${tab("plan","Plan")}${tab("progress","Progreso")}${tab("history","Historial")}</div>`;
   h += view==="plan"?vPlan():view==="progress"?vProgress():view==="history"?vHistory():vHome();
   h += musicCard();
@@ -459,6 +491,8 @@ app.addEventListener("click",ev=>{
     case "skipCardio": go(1); break;
     case "cardioEnd": W.cardioMin=(W.cardioOn*60-Math.max(0,tmLeft()))/60; W.cardioOn=0; go(1); break;
     case "phase": { S.phase=Number(v); S.phaseSince=today(); S.phaseAt=Date.now(); persist(); cloudPut("cfg",{phase:S.phase,since:S.phaseSince,at:S.phaseAt}); render(); break; }
+    case "login": login(); break;
+    case "logout": logout(); break;
     case "exit": modal="exit"; render(); break;
     case "closeModal": modal=null; render(); break;
     case "finishNow": modal=null; saveSession(); W.i=W.steps.length-1; tmStop(); persist(); render(); break;
@@ -470,7 +504,7 @@ function endW(){ tmStop(); W=null; view="home"; persist(); try{ wl&&wl.release()
 setInterval(()=>{ const e=document.getElementById("elapsed"); if(e&&W) e.textContent=fmt((Date.now()-W.start)/1000); },1000);
 
 /* ---------- Recarga sin perder el entrenamiento ---------- */
-const hot=window.claude?.hot;
+const hot=null;
 if(hot){ hot.snapshot(()=>({W})); }
 const boot=d=>{ if(d&&d.W&&d.W.steps){ W=d.W; view="workout"; } render(); };
 hot?.ready ? hot.ready(boot) : boot(hot?.data??{});
