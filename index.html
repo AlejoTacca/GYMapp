@@ -64,6 +64,13 @@ body{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 #mbar .mc button{width:44px;min-height:44px;padding:0;border-radius:50%;background:transparent;display:grid;place-items:center}
 #mbar .mc button svg{width:22px;height:22px;fill:var(--ink)}
 #mbar .mc #mplay{background:var(--acc)}#mbar .mc #mplay svg{fill:#14110f}
+#mapp{display:none;flex:1;align-items:center;gap:10px}
+#mbar.app #mapp{display:flex}#mbar.app #ytwrap,#mbar.app #mi,#mbar.app .mc{display:none}
+#mopen{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:12px;background:#ff0033;color:#fff;font-weight:700;text-decoration:none;flex:none;font-size:15px}
+#mopen svg{width:18px;height:18px;fill:#fff}
+#mhint{flex:1;font-size:12px;color:var(--mute);line-height:1.3}
+#mcfg{width:44px;min-height:44px;padding:0;background:transparent;flex:none;display:grid;place-items:center}#mcfg svg{width:22px;height:22px;fill:var(--mute)}
+.seg{display:flex;gap:6px;background:var(--bg);border-radius:14px;padding:4px;margin-bottom:12px}.seg button{flex:1;background:transparent;font-size:14px;color:var(--mute);min-height:44px;padding:0 8px}.seg button.on{background:var(--line);color:var(--ink)}
 #msheet{position:fixed;inset:0;z-index:10;background:#000a;display:none;align-items:flex-end;justify-content:center}
 #msheet.on{display:flex}
 #msheet .card{width:100%;max-width:560px;margin:0;border-radius:20px 20px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom));max-height:85vh;overflow:auto}
@@ -81,9 +88,17 @@ input[type=text]{width:100%;min-height:48px;border-radius:12px;border:1.5px soli
     <button id="mplay" aria-label="Reproducir o pausar"><svg viewBox="0 0 24 24" id="mico"><path d="M7 4v16l13-8z"/></svg></button>
     <button id="mnext" aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
   </div>
+  <div id="mapp">
+    <a id="mopen" href="https://music.youtube.com" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>YT Music</a>
+    <div id="mhint">Controlala deslizando hacia abajo desde la esquina superior derecha</div>
+    <button id="mcfg" aria-label="Ajustes de música"><svg viewBox="0 0 24 24"><path d="M4 7h10v2H4zM17 5h3v6h-3zM14 6h3v4h-3zM4 15h4v2H4zM8 13h3v6H8zM11 15h9v2h-9z"/></svg></button>
+  </div>
 </div></div>
 <div id="msheet"><div class="card">
   <h2>Música</h2>
+  <div class="seg"><button id="mmEmbed">Reproductor en la app</button><button id="mmApp">App de YouTube Music</button></div>
+  <div id="mappinfo" style="display:none"><p class="small" style="margin:0 0 8px">El botón rojo de abajo abre YouTube Music para que elijas la música con todo tu catálogo, "Me gusta" incluido.</p><p class="small" style="margin:0">Para pausar o pasar de canción sin salir de la rutina, deslizá hacia abajo desde la <b>esquina superior derecha</b> (Centro de control), o usá los controles de los auriculares.</p></div>
+  <div id="membed">
   <p class="note" style="margin:0 0 12px">Pegá el link de una playlist o un álbum de YouTube Music (Compartir → Copiar vínculo). Tiene que ser pública o no listada: "Me gusta" y las playlists privadas no se pueden reproducir fuera de YouTube.</p>
   <input type="text" id="mlink" placeholder="https://music.youtube.com/playlist?list=..." autocomplete="off">
   <input type="text" id="mname" placeholder="Nombre (ej.: Pierna pesada)" autocomplete="off" style="margin-top:8px">
@@ -91,6 +106,7 @@ input[type=text]{width:100%;min-height:48px;border-radius:12px;border:1.5px soli
   <p class="note" id="merr" style="color:var(--bad)"></p>
   <h3 style="margin-top:12px">Tus playlists</h3><div id="mlist"></div>
   <label class="row" style="margin-top:12px;gap:10px;align-items:center;flex:none"><input type="checkbox" id="mshuf" style="width:22px;height:22px;flex:none"> <span>Orden aleatorio</span></label>
+  </div>
   <div class="btns"><button class="ghost" id="mclose">Cerrar</button></div>
 </div></div>
 
@@ -578,7 +594,17 @@ function renderList(){
   $("mlist").innerHTML=M.lists.length?M.lists.map((l,i)=>`<div class="pl"><button class="sel ${l.id===M.cur?"on":""}" data-i="${i}">${esc(l.name)}</button><button class="del" data-d="${i}" aria-label="Borrar">✕</button></div>`).join(""):'<p class="note">Todavía no agregaste ninguna.</p>';
   $("mshuf").checked=!!M.shuf;
 }
-function openSheet(){ renderList(); $("merr").textContent=""; $("msheet").classList.add("on"); }
+function applyMode(){
+  const app=M.mode==="app";
+  $("mbar").classList.toggle("app",app); $("mbar").classList.remove("big");
+  $("mmEmbed").classList.toggle("on",!app); $("mmApp").classList.toggle("on",app);
+  $("membed").style.display=app?"none":""; $("mappinfo").style.display=app?"":"none";
+  if(app){ try{ YP&&ytOk&&YP.pauseVideo(); }catch(e){} }
+}
+$("mmEmbed").onclick=()=>{ M.mode="embed"; msave(); applyMode(); };
+$("mmApp").onclick=()=>{ M.mode="app"; msave(); applyMode(); };
+$("mcfg").onclick=()=>openSheet();
+function openSheet(){ applyMode(); renderList(); $("merr").textContent=""; $("msheet").classList.add("on"); }
 $("mi").onclick=openSheet;
 $("mi").onkeydown=e=>{ if(e.key==="Enter") openSheet(); };
 $("ytwrap").onclick=()=>$("mbar").classList.toggle("big");
@@ -606,7 +632,8 @@ $("mplay").onclick=()=>{
 };
 $("mprev").onclick=()=>{ try{ YP&&YP.previousVideo(); }catch(e){} };
 $("mnext").onclick=()=>{ try{ YP&&YP.nextVideo(); }catch(e){} };
-setInterval(mstate,2000);
+setInterval(()=>{ if(M.mode!=="app") mstate(); },2000);
+applyMode();
 if(M.cur) mtext(curName()||"Playlist","Cargando reproductor…");
 
 /* ---------- Recarga sin perder el entrenamiento ---------- */
