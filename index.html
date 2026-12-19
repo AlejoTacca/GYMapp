@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f1115">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -49,6 +49,50 @@ input[type=number]{width:100%;min-height:48px;border-radius:12px;border:1.5px so
 .note{font-size:13px;color:var(--mute);margin-top:6px}
 </style>
 <div class="wrap" id="app"><p class="mute">Cargando…</p></div>
+
+<style>
+body{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+#mbar{position:fixed;left:0;right:0;bottom:0;z-index:8;background:var(--card);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -8px 24px #0006}
+#mbar .in{max-width:560px;margin:0 auto;display:flex;align-items:center;gap:10px}
+#ytwrap{width:96px;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:#000;flex:none;position:relative}
+#ytwrap iframe,#yt{width:100%;height:100%;display:block;border:0}
+#mbar.big #ytwrap{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));width:auto;max-width:536px;margin:0 auto;box-shadow:0 10px 30px #000a}
+#mi{flex:1;min-width:0;cursor:pointer}
+#mt{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ms{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mbar .mc{display:flex;gap:4px;flex:none}
+#mbar .mc button{width:44px;min-height:44px;padding:0;border-radius:50%;background:transparent;display:grid;place-items:center}
+#mbar .mc button svg{width:22px;height:22px;fill:var(--ink)}
+#mbar .mc #mplay{background:var(--acc)}#mbar .mc #mplay svg{fill:#14110f}
+#msheet{position:fixed;inset:0;z-index:10;background:#000a;display:none;align-items:flex-end;justify-content:center}
+#msheet.on{display:flex}
+#msheet .card{width:100%;max-width:560px;margin:0;border-radius:20px 20px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom));max-height:85vh;overflow:auto}
+.pl{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.pl button.sel{flex:1;text-align:left;background:transparent;padding:0 4px;font-weight:600}
+.pl button.sel.on{color:var(--acc)}
+.pl button.del{width:44px;padding:0;background:transparent;color:var(--mute)}
+input[type=text]{width:100%;min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px}
+</style>
+<div id="mbar"><div class="in">
+  <div id="ytwrap"><div id="yt"></div></div>
+  <div id="mi" role="button" tabindex="0" aria-label="Elegir playlist"><div id="mt">Elegí una playlist</div><div id="ms">Tocá acá para pegar tu link de YT Music</div></div>
+  <div class="mc">
+    <button id="mprev" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+    <button id="mplay" aria-label="Reproducir o pausar"><svg viewBox="0 0 24 24" id="mico"><path d="M7 4v16l13-8z"/></svg></button>
+    <button id="mnext" aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+  </div>
+</div></div>
+<div id="msheet"><div class="card">
+  <h2>Música</h2>
+  <p class="note" style="margin:0 0 12px">Pegá el link de una playlist o un álbum de YouTube Music (Compartir → Copiar vínculo). Tiene que ser pública o no listada: "Me gusta" y las playlists privadas no se pueden reproducir fuera de YouTube.</p>
+  <input type="text" id="mlink" placeholder="https://music.youtube.com/playlist?list=..." autocomplete="off">
+  <input type="text" id="mname" placeholder="Nombre (ej.: Pierna pesada)" autocomplete="off" style="margin-top:8px">
+  <div class="btns"><button class="pri" id="madd">Agregar playlist</button></div>
+  <p class="note" id="merr" style="color:var(--bad)"></p>
+  <h3 style="margin-top:12px">Tus playlists</h3><div id="mlist"></div>
+  <label class="row" style="margin-top:12px;gap:10px;align-items:center;flex:none"><input type="checkbox" id="mshuf" style="width:22px;height:22px;flex:none"> <span>Orden aleatorio</span></label>
+  <div class="btns"><button class="ghost" id="mclose">Cerrar</button></div>
+</div></div>
 
 <style>
 .wbar{display:flex;align-items:center;gap:10px;margin-bottom:10px}.wbar .t{flex:1;font-weight:700}.wbar button{min-height:40px;font-size:14px}
@@ -281,7 +325,6 @@ function render(){
   let h=`<header class="top"><div class="brand">Rutina <span>definición</span></div><div style="text-align:right"><div class="small mute" id="sync">${esc(syncMsg)}</div>${FB?(USER?`<button class="ghost" data-a="logout" style="min-height:36px;font-size:13px;padding:0 10px;margin-top:4px">Salir de ${esc((USER.displayName||USER.email||"").split(" ")[0])}</button>`:`<button class="pri" data-a="login" style="min-height:40px;font-size:14px;padding:0 12px;margin-top:4px">Entrar con Google</button>`):""}</div></header>
   <div class="tabs">${tab("home","Entrenar")}${tab("plan","Plan")}${tab("progress","Progreso")}${tab("history","Historial")}</div>`;
   h += view==="plan"?vPlan():view==="progress"?vProgress():view==="history"?vHistory():vHome();
-  h += musicCard();
   app.innerHTML=h+modalHtml();
 }
 function musicCard(){
@@ -502,6 +545,69 @@ app.addEventListener("click",ev=>{
 });
 function endW(){ tmStop(); W=null; view="home"; persist(); try{ wl&&wl.release(); }catch(e){} render(); window.scrollTo(0,0); }
 setInterval(()=>{ const e=document.getElementById("elapsed"); if(e&&W) e.textContent=fmt((Date.now()-W.start)/1000); },1000);
+
+/* ---------- Reproductor de YouTube Music ---------- */
+const MK="rutina_music", $=id=>document.getElementById(id);
+let M=ls.get(MK)||{lists:[],cur:null,shuf:false}, YP=null, ytOk=false, played=false;
+const msave=()=>ls.set(MK,M);
+const ICO={play:'<path d="M7 4v16l13-8z"/>',pause:'<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>'};
+function mtext(t,s){ $("mt").textContent=t; $("ms").textContent=s||""; }
+function plId(v){
+  v=String(v).trim(); let id=null;
+  try{ const u=new URL(v); id=u.searchParams.get("list"); if(!id){ const m=u.pathname.match(/\/browse\/(VL)?([\w-]+)/); if(m) id=m[2]; } }catch(e){ if(/^[\w-]{10,}$/.test(v)) id=v; }
+  if(id&&id.startsWith("VL")) id=id.slice(2);
+  return id;
+}
+function curName(){ const p=M.lists.find(l=>l.id===M.cur); return p?p.name:""; }
+function cue(){ if(!YP||!ytOk||!M.cur) return; played=false; try{ YP.cuePlaylist({listType:"playlist",list:M.cur}); }catch(e){} mtext(curName()||"Playlist","Tocá ▶ para empezar"); }
+function mstate(){
+  if(!YP||!ytOk) return;
+  let st=-1; try{ st=YP.getPlayerState(); }catch(e){}
+  $("mico").innerHTML=(st===1||st===3)?ICO.pause:ICO.play;
+  if(st===5&&M.shuf){ try{ YP.setShuffle(true); }catch(e){} }
+  if(st===1||st===2||st===3){ try{ const d=YP.getVideoData(); if(d&&d.title) mtext(d.title,(d.author||"").replace(/ - Topic$/,"")+(curName()?" · "+curName():"")); }catch(e){} }
+}
+window.onYouTubeIframeAPIReady=()=>{
+  YP=new YT.Player("yt",{width:"100%",height:"100%",playerVars:{playsinline:1,controls:0,rel:0,modestbranding:1,iv_load_policy:3},
+    events:{onReady:()=>{ ytOk=true; if(M.cur) cue(); },
+            onStateChange:mstate,
+            onError:e=>{ if([5,100,101,150].includes(e.data)&&played){ try{ YP.nextVideo(); }catch(_){} } else mtext("No se pudo cargar","Revisá que la playlist sea pública o no listada"); }}});
+};
+{ const t=document.createElement("script"); t.src="https://www.youtube.com/iframe_api"; t.onerror=()=>mtext("Sin conexión","No se pudo cargar el reproductor"); document.head.appendChild(t); }
+function renderList(){
+  $("mlist").innerHTML=M.lists.length?M.lists.map((l,i)=>`<div class="pl"><button class="sel ${l.id===M.cur?"on":""}" data-i="${i}">${esc(l.name)}</button><button class="del" data-d="${i}" aria-label="Borrar">✕</button></div>`).join(""):'<p class="note">Todavía no agregaste ninguna.</p>';
+  $("mshuf").checked=!!M.shuf;
+}
+function openSheet(){ renderList(); $("merr").textContent=""; $("msheet").classList.add("on"); }
+$("mi").onclick=openSheet;
+$("mi").onkeydown=e=>{ if(e.key==="Enter") openSheet(); };
+$("ytwrap").onclick=()=>$("mbar").classList.toggle("big");
+$("mclose").onclick=()=>$("msheet").classList.remove("on");
+$("msheet").onclick=e=>{ if(e.target.id==="msheet") $("msheet").classList.remove("on"); };
+$("madd").onclick=()=>{
+  const id=plId($("mlink").value);
+  if(!id){ $("merr").textContent="No encontré la playlist en ese link. Copialo desde Compartir → Copiar vínculo."; return; }
+  if(id==="LM"){ $("merr").textContent="\"Me gusta\" es privada y no se puede reproducir acá. Creá una playlist y hacela pública o no listada."; return; }
+  const name=$("mname").value.trim()||"Playlist "+(M.lists.length+1);
+  if(!M.lists.some(l=>l.id===id)) M.lists.push({id,name});
+  M.cur=id; msave(); $("mlink").value=""; $("mname").value=""; $("merr").textContent=""; renderList(); cue(); $("msheet").classList.remove("on");
+};
+$("mlist").onclick=e=>{
+  const s=e.target.closest("[data-i]"), d=e.target.closest("[data-d]");
+  if(s){ M.cur=M.lists[+s.dataset.i].id; msave(); renderList(); cue(); $("msheet").classList.remove("on"); }
+  if(d){ const l=M.lists.splice(+d.dataset.d,1)[0]; if(l&&l.id===M.cur){ M.cur=M.lists[0]?.id||null; if(M.cur) cue(); else { try{YP&&YP.stopVideo()}catch(_){} mtext("Elegí una playlist","Tocá acá para pegar tu link de YT Music"); } } msave(); renderList(); }
+};
+$("mshuf").onchange=e=>{ M.shuf=e.target.checked; msave(); try{ YP&&YP.setShuffle(M.shuf); }catch(_){} };
+$("mplay").onclick=()=>{
+  if(!M.cur){ openSheet(); return; }
+  if(!YP||!ytOk) return;
+  let st=-1; try{ st=YP.getPlayerState(); }catch(e){}
+  if(st===1||st===3) YP.pauseVideo(); else { YP.playVideo(); played=true; }
+};
+$("mprev").onclick=()=>{ try{ YP&&YP.previousVideo(); }catch(e){} };
+$("mnext").onclick=()=>{ try{ YP&&YP.nextVideo(); }catch(e){} };
+setInterval(mstate,2000);
+if(M.cur) mtext(curName()||"Playlist","Cargando reproductor…");
 
 /* ---------- Recarga sin perder el entrenamiento ---------- */
 const hot=null;
